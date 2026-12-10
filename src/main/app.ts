@@ -69,6 +69,7 @@ import {
 import { type CardOverlayHost, cardOverlayAbsence, startCardOverlay } from "./cardOverlayWindow";
 import { disableChromiumFeatures } from "./chromiumFeatures";
 import { commandStarter, moveLoginToCommand } from "./commandStarter";
+import { chooseConnectionPort, portChangedWords, siblingsDirOf } from "./connectionPort";
 import { windowFileViews } from "./frames/fileViews";
 import { frameFontFiles } from "./frames/fontFiles";
 import { frameLibPins } from "./frames/frameLibFiles";
@@ -133,9 +134,13 @@ import { ownStartEntry } from "./startAtBootContext";
 import { showTrayIcon } from "./trayIcon";
 import {
   chooseUserDataDir,
+  FIRST_MATE_SWITCH,
   folderSpellingFor,
   packagedFlavor,
   readPackageJsonAt,
+  readStartSwitches,
+  START_SWITCHES_EXIT,
+  START_SWITCHES_USAGE,
 } from "./userDataDir";
 import { createVoiceHelper, speechPlace } from "./voice/voiceHelper";
 import { VoiceModelService } from "./voice/voiceModelService";
@@ -254,6 +259,21 @@ export async function startApp(
     process.stderr.write(`${RUN_WORDS.usage.join("\n")}\n`, () => process.exit(2));
     return;
   }
+  // A named first mate (`--first-mate=<name>`) opens a folder of its own
+  // under <appData>/infinitary-homes, with a port of its own
+  // (docs/first-mates-on-one-computer.md); the entry refused any switch it
+  // could not use before this module loaded.
+  const startSwitches = readStartSwitches({
+    argv: process.argv,
+    env: process.env,
+    packaged: app.isPackaged,
+  });
+  if (!startSwitches.ok) {
+    process.stderr.write(`${[startSwitches.reason, ...START_SWITCHES_USAGE].join("\n")}\n`, () =>
+      process.exit(START_SWITCHES_EXIT),
+    );
+    return;
+  }
   // No Dock icon, no menu bar, never brought forward: macOS lists a run as
   // background-only, as it does the work mode.
   // A click on the app that reaches the run - a development run's, or one
@@ -263,7 +283,10 @@ export async function startApp(
     openWindowOnReopen({
       app,
       execPath: process.execPath,
-      args: app.isPackaged ? [] : [app.getAppPath()],
+      args: [
+        ...(app.isPackaged ? [] : [app.getAppPath()]),
+        ...(startSwitches.firstMate ? [`--${FIRST_MATE_SWITCH}=${startSwitches.firstMate}`] : []),
+      ],
     });
   }
   const rendererSource = defaultRendererSourceOptions(mainDir);
@@ -299,7 +322,16 @@ export async function startApp(
     appData: app.getPath("appData"),
     readAppPackageJson: readPackageJsonAt(app.getAppPath()),
     spelling: folderSpelling,
+    ...(startSwitches.firstMate ? { firstMate: startSwitches.firstMate } : {}),
   });
+  // Every start of this app again - a relaunch, the window opened beside a
+  // run - opens the same named first mate, never the person's own.
+  const firstMateName = userDataChoice.kind === "home" ? userDataChoice.name : undefined;
+  const firstMateArgs = firstMateName ? [`--${FIRST_MATE_SWITCH}=${firstMateName}`] : [];
+  const withFirstMate = (args: readonly string[]): string[] =>
+    firstMateName && !args.some((arg) => arg.startsWith(`--${FIRST_MATE_SWITCH}=`))
+      ? [...firstMateArgs, ...args]
+      : [...args];
   // The one-time move (src/core/folderMove/move.ts): an app with a new
   // identity that finds an older app's folder of its flavor brings that work
   // into its own before anything opens either: this build is Infinitary, so
@@ -344,7 +376,9 @@ export async function startApp(
   const isolatedUserDataDir = userDataChoice.kind === "isolated" ? userDataChoice.dir : undefined;
   choosePresenceReading(Boolean(isolatedUserDataDir));
   // pnpm dev on the person's own data folder: a run from source with nothing isolating it.
-  const sourceOnOwnData = !app.isPackaged && userDataChoice.kind === "flavor";
+  // A named first mate's folder is the person's own saved data too.
+  const sourceOnOwnData =
+    !app.isPackaged && (userDataChoice.kind === "flavor" || userDataChoice.kind === "home");
   // An isolated run is started from outside, which starts it again; only a person's app starts
   // itself again. A development one notes the words it would start with in the file
   // `INFINITARY_RELAUNCH_NOTE` names, so a journey starts what it asked for
@@ -363,7 +397,7 @@ export async function startApp(
       platform: hostPlatform(),
       isolated: false,
       execPath,
-      args,
+      args: withFirstMate(args),
       env: hostEnv(),
       pid: process.pid,
       electronRelaunch: (next, nextArgs) => {
@@ -411,6 +445,36 @@ export async function startApp(
   // window opened beside it") and keeps a browser profile of its own, since
   // the run's holds the folder's; it asks before it asks for the lock.
   const dataDir = app.getPath("userData");
+  // The port this first mate listens on for its devices (./connectionPort.ts):
+  // the one asked for, saved; else the saved one; else the usual one for
+  // the person's own first mate, or a free one for a named first mate, saved
+  // at its first start. Never read on a hand-over's throwaway profile.
+  let connectionPort: number | undefined;
+  if (!move && userDataChoice.kind !== "switch") {
+    try {
+      const chosen = await chooseConnectionPort({
+        dataDir: userDataChoice.dir,
+        ...(startSwitches.connectionPort !== undefined
+          ? { asked: startSwitches.connectionPort }
+          : {}),
+        ...(userDataChoice.kind === "home"
+          ? { siblingsDir: siblingsDirOf(userDataChoice.dir) }
+          : {}),
+      });
+      connectionPort = chosen.port;
+      const changed = portChangedWords(chosen);
+      if (changed) process.stdout.write(`${changed}\n`);
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : String(error);
+      if (windowless) {
+        endRun(1, RUN_WORDS.couldNotStart(reason));
+        return;
+      }
+      console.warn(`[connection] ${reason}`);
+    }
+  } else if (userDataChoice.kind === "switch" && startSwitches.connectionPort !== undefined) {
+    connectionPort = startSwitches.connectionPort;
+  }
   // On Windows the data folder takes an owner-only access list before
   // anything writes it, or is refused as an unsafe place; a system temporary
   // folder another account can read gives way to one inside it
@@ -448,7 +512,10 @@ export async function startApp(
   // This user's work: a computer that joins here runs its home's work
   // there, and a computer a command or its address added controls its
   // home with the grant its work keeps (docs/view.md, "A Mac that runs work").
-  const work = workContext(isolatedUserDataDir);
+  const work = workContext(
+    isolatedUserDataDir,
+    userDataChoice.kind === "home" ? userDataChoice.dir : undefined,
+  );
   // The window starts the command itself (docs/run.md, "The window starts
   // it"; the captain's answer on INF-1352's plan, starter=login-agent): with
   // none running, it sets `<app> run` up with this account's service manager
@@ -470,7 +537,8 @@ export async function startApp(
     flavor: work.place.flavor,
     dataDir,
     isolated: Boolean(isolatedUserDataDir),
-    switched: userDataChoice.kind === "switch",
+    // A named first mate sets up nothing outside its folder, as a switched folder does.
+    switched: userDataChoice.kind === "switch" || userDataChoice.kind === "home",
     packaged: app.isPackaged,
   };
   // Start it here over a run that its own agent started again since (the job's own start after a
@@ -844,7 +912,11 @@ export async function startApp(
         ownSecrets &&
         nativeStandbyLock({
           platform: hostPlatform(),
-          flavor: userDataChoice.kind === "flavor" ? userDataChoice.flavor : undefined,
+          flavor:
+            userDataChoice.kind === "flavor" || userDataChoice.kind === "home"
+              ? userDataChoice.flavor
+              : undefined,
+          firstMate: firstMateName,
           window: confirmationWindow,
         });
       // This Mac's own approval key, which a move carries to the new home
@@ -887,7 +959,11 @@ export async function startApp(
           return {
             openOwnWindow: () => {
               const bundle = bundleOf(process.execPath);
-              if (bundle) openNewCopy(bundle, app.isPackaged ? [] : [app.getAppPath()]);
+              if (bundle)
+                openNewCopy(bundle, [
+                  ...(app.isPackaged ? [] : [app.getAppPath()]),
+                  ...firstMateArgs,
+                ]);
             },
           };
         })(),
@@ -901,6 +977,8 @@ export async function startApp(
           : {}),
         sourceOnOwnData,
         flavor: work.place.flavor,
+        connectionPort,
+        firstMateName,
         frameLib,
         keychainProcessPath: join(mainDir, "keychainProcessMain.js"),
         sqlProcessPath: join(mainDir, "sqlProcess.js"),
@@ -947,7 +1025,11 @@ export async function startApp(
       // This Mac's own name, which a device says it joined from and a paired
       // view says it controls (docs/devices.md). A development run may stand
       // in another, so two apps on one Mac read as two Macs.
-      const ownName = ownComputerName({ packaged: !isDev, env: process.env });
+      const ownName = ownComputerName({
+        packaged: !isDev,
+        env: process.env,
+        firstMate: firstMateName,
+      });
       let nameNow: string | undefined;
       void ownName.then((name) => {
         nameNow = name;

@@ -60,6 +60,19 @@ export type HostAppInfo = {
    * version that last opened the record.
    */
   readonly sourceOnOwnData?: boolean;
+  /**
+   * The port this first mate listens on for its paired devices
+   * (src/main/connectionPort.ts, docs/first-mates-on-one-computer.md);
+   * absent, `CONNECTION_PORT`. A run from source's loopback stand-in
+   * (`INFINITARY_CONNECTION_LOOPBACK_PORT`) still wins.
+   */
+  readonly connectionPort?: number;
+  /**
+   * A named first mate's name (`--first-mate`), which its computer name
+   * carries for devices, Bonjour and a move (`ownComputerName`); absent for
+   * the person's own, unnamed first mate.
+   */
+  readonly firstMateName?: string;
 };
 
 /** Native notification display. The core decides WHEN; the host decides HOW. */

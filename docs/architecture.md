@@ -1104,6 +1104,7 @@ Moved verbatim from `AGENTS.md` on 2026-09-24; `docs/README.md` lists this page.
   On macOS a test pins the app's home with `CFFIXED_USER_HOME` - `HOME` alone does not move Electron's appData - and never boots into the real folders.
   Nothing migrates data between the two.
   Infinitary's folders are `infinitary` and `infinitary-dev`, and an app with Infinitary's spelling moves the older folder of its flavor into its own once, before anything opens it (`docs/saved-data-compatibility.md`, "The one-time move"); Firstmate 3000's own folders never move.
+  A named first mate (`--first-mate=<name>`, `docs/first-mates-on-one-computer.md`) is a third kind of folder, `<appData>/infinitary-homes/<name>` (`infinitary-dev-homes` for the development flavor), beside the flavor's own and sharing nothing with it: its own record, Secrets names, port (`connection-port.json`) and work folder, and nothing set up outside it.
 - Packaged self-awareness (P1): the git-tracked tree, excluding test fixtures, the draft data terms and the README's pictures, ships as `Contents/Resources/self-source/` plus `self-map.json` (`scripts/generate-self-source.mjs`, extraResources).
   Dev uses the checkout.
   The seat does not add that root as a read jail (§4); the system prompt and context block name the path so a crewmate can inspect it.

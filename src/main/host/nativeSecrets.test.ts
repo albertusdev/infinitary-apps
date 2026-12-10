@@ -7,8 +7,11 @@ import {
   darwinUnlock,
   type HostSecrets,
   interactiveUnlock,
+  keptNameFor,
   type NativeSecretsPlatforms,
   nativeSecrets,
+  SECRET_APPROVER_NAMES,
+  SECRET_STANDBY_NAMES,
   SECRETS_CUSTODY_NAMES,
 } from "./nativeSecrets";
 
@@ -103,6 +106,51 @@ describe("nativeSecrets", () => {
       nativeSecrets({ platform: "freebsd", choice: own("release"), keychainFile: noFile }, stand),
     ).toBe(undefined);
     expect(composed).toEqual([]);
+  });
+});
+
+// Outside request #853: a personal and a work first mate on one computer keep
+// Secrets apart, each under names of its own, while the flavors' names stay.
+describe("a named first mate's Secrets", () => {
+  const named = (flavor: "release" | "dev", name: string): UserDataChoice => ({
+    kind: "home",
+    name,
+    flavor,
+    dir: `/data/homes/${name}`,
+  });
+
+  it("composes custody under a name of its own, per name and flavor", () => {
+    const { stand, composed } = platforms();
+    for (const choice of [named("release", "work"), named("dev", "work"), named("release", "home")])
+      expect(
+        nativeSecrets({ platform: "darwin", choice, keychainFile: noFile }, stand),
+      ).toBeDefined();
+    expect(composed).toEqual([
+      "darwin:Infinitary Secrets (work)",
+      "darwin:Infinitary Secrets (development, work)",
+      "darwin:Infinitary Secrets (home)",
+    ]);
+  });
+
+  it("keeps the flavors' own names, and gives approvals and standby names of their own too", () => {
+    for (const names of [SECRETS_CUSTODY_NAMES, SECRET_APPROVER_NAMES, SECRET_STANDBY_NAMES]) {
+      expect(keptNameFor(names, "release")).toBe(names.release);
+      expect(keptNameFor(names, "dev")).toBe(names.dev);
+      const all = [
+        names.release,
+        names.dev,
+        keptNameFor(names, "release", "work"),
+        keptNameFor(names, "dev", "work"),
+        keptNameFor(names, "release", "personal"),
+      ];
+      expect(new Set(all).size).toBe(all.length);
+    }
+    expect(keptNameFor(SECRET_APPROVER_NAMES, "release", "work")).toBe(
+      "Infinitary Secret Approvals (work)",
+    );
+    expect(keptNameFor(SECRET_STANDBY_NAMES, "dev", "work")).toBe(
+      "Infinitary Standby Secrets (development, work)",
+    );
   });
 });
 

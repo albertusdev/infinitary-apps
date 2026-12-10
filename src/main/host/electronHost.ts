@@ -9,7 +9,7 @@ import { hostDesktop, hostPlatform, hostPlatformProfile } from "../../core/platf
 import { relaunchInstalledCopy } from "../appImageRestart";
 import { noteNoticedCard, noteNotifiedCard } from "../notifiedCard";
 import { followProcessesGone } from "../processesGone";
-import { packagedFlavor, readPackageJsonAt } from "../userDataDir";
+import { FIRST_MATE_SWITCH, packagedFlavor, readPackageJsonAt } from "../userDataDir";
 import { appWindows, frontWindows } from "../windows";
 import { askNotification } from "./askNotification";
 import { type AutostartEntry, readAutostart, writeAutostart } from "./autostartEntry";
@@ -89,6 +89,10 @@ export type ElectronHostOptions = {
   flavor?: BuildFlavor | undefined;
   /** A run from source on the person's own data folder (`HostAppInfo.sourceOnOwnData`). */
   sourceOnOwnData?: boolean | undefined;
+  /** The port this first mate listens on for its devices (`HostAppInfo.connectionPort`). */
+  connectionPort?: number | undefined;
+  /** A named first mate's name (`HostAppInfo.firstMateName`). */
+  firstMateName?: string | undefined;
   /**
    * Opens the window again where closing it kept Firstmate working with
    * none (./trayIcon.ts): a notification's click reopens it.
@@ -232,6 +236,8 @@ export function createElectronHost(options: ElectronHostOptions = {}): HostCapab
         options.flavor ??
         (app.isPackaged ? packagedFlavor(readPackageJsonAt(app.getAppPath())) : "dev"),
       ...(options.sourceOnOwnData ? { sourceOnOwnData: true } : {}),
+      ...(options.connectionPort !== undefined ? { connectionPort: options.connectionPort } : {}),
+      ...(options.firstMateName ? { firstMateName: options.firstMateName } : {}),
     },
     ...(options.frameLib ? { frameLib: options.frameLib } : {}),
     // Electron's Linux shell.openExternal resolves even when xdg-open fails or
@@ -260,22 +266,29 @@ export function createElectronHost(options: ElectronHostOptions = {}): HostCapab
     ...(options.resetForController ? { resetForController: options.resetForController } : {}),
     ...(options.installedKeys ? { installedKeys: options.installedKeys } : {}),
     // An isolated run is started from outside, which starts it again; only a
-    // person's app starts itself again.
+    // person's app starts itself again. A named first mate keeps its switch
+    // across relaunches, including an AppImage update that passes a new path.
     relaunch:
       options.relaunch ??
       ((execPath) => {
         // An AppImage path starts from this process. Electron's relaunch
         // helper would start it with no_new_privs, and the new file could
         // not mount (#697).
+        const firstMateArg = options.firstMateName
+          ? `--${FIRST_MATE_SWITCH}=${options.firstMateName}`
+          : undefined;
         relaunchInstalledCopy({
           platform: hostPlatform(),
           isolated: Boolean(isolatedUserDataDir),
           execPath,
-          args: [],
+          args: firstMateArg ? [firstMateArg] : [],
           env: hostEnv(),
           pid: process.pid,
           electronRelaunch: (next, args) => {
-            app.relaunch(next ? { execPath: next, args: [...args] } : undefined);
+            if (next) app.relaunch({ execPath: next, args: [...args] });
+            else if (firstMateArg && !process.argv.slice(1).includes(firstMateArg))
+              app.relaunch({ args: [firstMateArg, ...process.argv.slice(1)] });
+            else app.relaunch();
           },
         });
         app.quit();

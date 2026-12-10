@@ -89,3 +89,19 @@ export function spellingOfUserDataFolder(name: string): Spelling | undefined {
     Object.values(USER_DATA_FOLDERS[spelling]).includes(name),
   );
 }
+
+/**
+ * Where a named first mate keeps its state (docs/first-mates-on-one-computer.md):
+ * a folder of its own under one parent per flavor, beside the flavor's own
+ * folder, never inside it, so one listing finds every named first mate and no
+ * name clashes with the development folder or the one-time move's names.
+ */
+export const FIRST_MATES_FOLDERS: Readonly<Record<BuildFlavor, string>> = {
+  release: "infinitary-homes",
+  dev: "infinitary-dev-homes",
+};
+
+/** A named first mate's folder, relative to the application-data directory. */
+export function homeFolderOf(flavor: BuildFlavor, name: string): string {
+  return `${FIRST_MATES_FOLDERS[flavor]}/${name}`;
+}

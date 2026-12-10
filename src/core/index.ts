@@ -169,7 +169,12 @@ export async function startCore(given: HostCapabilities, options: CoreOptions = 
       (sink) => events.subscribe(sink),
       homeMove,
       {
-        ownName: () => ownComputerName({ packaged: host.app.packaged, env: process.env }),
+        ownName: () =>
+          ownComputerName({
+            packaged: host.app.packaged,
+            env: process.env,
+            firstMate: host.app.firstMateName,
+          }),
         stepDown: (handOver) => {
           standbys?.dispose();
           options.onHomeMoved?.(handOver);

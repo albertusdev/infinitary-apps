@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "several-first-mates-one-computer",
+      "kind": "feature",
+      "title": "Run a second first mate on the same computer",
+      "body": "Start Infinitary with --first-mate=work to run a first mate of its own beside yours, such as a work one on the computer you keep for your personal one. It keeps its own projects, accounts, standing directions, devices, settings and Secrets, and nothing of it reaches your first mate. Add --connection-port to choose the port your other computers reach it on; it's saved, and without one it takes a free port at its first start. Other computers list it with its name after the computer's, such as Studio Mac (work). Your own first mate keeps working as before.",
+      "area": "devices",
+      "noPicture": "Nothing in the window changes: a first mate of its own is started from the command line.",
+      "noDocsSite": "The help site's pages need every shipped language written and checked in the same change; the internal guide docs/first-mates-on-one-computer.md covers it until a help page follows.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

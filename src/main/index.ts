@@ -17,6 +17,7 @@ import { askLoginShellEarly, runCommand } from "./runCommand";
 import { takeRunAgentMark } from "./runEnvironment";
 import { statusCommand } from "./runStatus";
 import { helpCommand, startAtBootCommand } from "./startAtBoot";
+import { refusedStartSwitches, START_SWITCHES_EXIT } from "./userDataDir";
 import { workCommand } from "./workCommand";
 
 /**
@@ -77,6 +78,19 @@ const reset =
     ? null
     : resetCommand(process.argv, Boolean(process.defaultApp));
 
+// A named first mate and its port (docs/first-mates-on-one-computer.md): a
+// switch that names neither, or names one where it cannot be used - the
+// work mode, start at boot - ends the start with the usage, before anything
+// opens a folder.
+const refusedSwitches = word
+  ? null
+  : refusedStartSwitches({
+      argv: process.argv,
+      env: process.env,
+      packaged: !process.defaultApp,
+      command: work ? "work" : boot ? "start-at-boot" : null,
+    });
+
 /**
  * The data folder `run` opens in this account, chosen as it chooses it but
  * neither made nor opened: status and link read the app running on it.
@@ -87,7 +101,13 @@ async function commandDataDir(): Promise<string> {
 
 async function commandDataChoice() {
   const { app } = await import("electron");
-  const { chooseUserDataDir, folderSpellingFor, readPackageJsonAt } = await import("./userDataDir");
+  const { chooseUserDataDir, folderSpellingFor, readPackageJsonAt, readStartSwitches } =
+    await import("./userDataDir");
+  const switches = readStartSwitches({
+    argv: process.argv,
+    env: process.env,
+    packaged: app.isPackaged,
+  });
   const choice = chooseUserDataDir({
     packaged: app.isPackaged,
     env: process.env,
@@ -95,6 +115,7 @@ async function commandDataChoice() {
     appData: app.getPath("appData"),
     readAppPackageJson: readPackageJsonAt(app.getAppPath()),
     spelling: folderSpellingFor({ packaged: app.isPackaged, env: process.env }),
+    ...(switches.ok && switches.firstMate ? { firstMate: switches.firstMate } : {}),
   });
   return { choice, dataDir: choice.kind === "switch" ? app.getPath("userData") : choice.dir };
 }
@@ -157,7 +178,9 @@ async function cacheCompiledCode(): Promise<(() => void) | null> {
   }
 }
 
-if (word) {
+if (refusedSwitches) {
+  process.stderr.write(`${refusedSwitches.join("\n")}\n`, () => process.exit(START_SWITCHES_EXIT));
+} else if (word) {
   const { showPersonWord } = await import("./personWord");
   void showPersonWord(word);
 } else if (work) {

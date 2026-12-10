@@ -19,7 +19,8 @@ import { createWindowsSecretCustody, loadWindowsCustodyApi } from "./windowsSecr
  * Protected Secrets in the app itself (docs/secrets.md, "Native custody"):
  * the native custody, fresh confirmation and Unlock gesture the person's own
  * app hands its core, so the core builds the protected owner. Only a run on
- * the person's own data folder gets them; a run on an isolated or chosen
+ * the person's own data folder or a named first mate's gets them, each under
+ * names of its own (`keptNameFor`); a run on an isolated or chosen
  * folder, and every platform but macOS, Linux and Windows, gets none and so
  * offers no Secrets at all.
  */
@@ -64,6 +65,37 @@ export const SECRET_STANDBY_NAMES: Readonly<Record<BuildFlavor, string>> = {
 };
 
 /**
+ * The name a custody, approval key or standby lock is kept under
+ * (docs/secrets.md, "Custody names"): the flavor's own for the person's own
+ * first mate, and for a named first mate (docs/first-mates-on-one-computer.md)
+ * the release's name with its own after it, such as `Infinitary Secrets (work)`
+ * or, in the development flavor, `Infinitary Secrets (development, work)`, so
+ * no two first mates on one computer ever read each other's root. The
+ * flavor's own names never change, so its secrets stay where they are.
+ */
+export function keptNameFor(
+  names: Readonly<Record<BuildFlavor, string>>,
+  flavor: BuildFlavor,
+  firstMate?: string,
+): string {
+  if (!firstMate) return names[flavor];
+  return `${names.release} (${flavor === "dev" ? "development, " : ""}${firstMate})`;
+}
+
+/**
+ * The flavor and first mate's name a run's own Secrets go by: the person's
+ * own folder's flavor, or a named first mate's; none for an isolated or a
+ * switched folder, which offers no Secrets.
+ */
+export function secretsOwnerOf(
+  choice: UserDataChoice,
+): { flavor: BuildFlavor; firstMate?: string } | undefined {
+  if (choice.kind === "flavor") return { flavor: choice.flavor };
+  if (choice.kind === "home") return { flavor: choice.flavor, firstMate: choice.name };
+  return undefined;
+}
+
+/**
  * This computer's lock for the secrets kept with its copy: on macOS, Linux
  * and Windows, only on the person's own data folder, as Secrets are, and only
  * where the computer can confirm the person. The work mode keeps it; the
@@ -72,11 +104,13 @@ export const SECRET_STANDBY_NAMES: Readonly<Record<BuildFlavor, string>> = {
 export function nativeStandbyLock(input: {
   platform: NodeJS.Platform;
   flavor: BuildFlavor | undefined;
+  /** A named first mate's name, whose lock goes by a name of its own (`keptNameFor`). */
+  firstMate?: string | undefined;
   /** The window a Windows confirmation belongs to; absent in a run with no window. */
   window?: () => WindowHandle | undefined;
 }): StandbyLockHost | undefined {
   if (!input.flavor) return undefined;
-  const name = SECRET_STANDBY_NAMES[input.flavor];
+  const name = keptNameFor(SECRET_STANDBY_NAMES, input.flavor, input.firstMate);
   if (input.platform === "darwin") {
     const api = loadDarwinCustodyApi(accountKeychainPath());
     const authentication = createDarwinFreshAuthentication();
@@ -115,8 +149,9 @@ export function nativeApprover(input: {
   platform: NodeJS.Platform;
   choice: UserDataChoice;
 }): NativeApprover | undefined {
-  if (input.choice.kind !== "flavor") return undefined;
-  const name = SECRET_APPROVER_NAMES[input.choice.flavor];
+  const owner = secretsOwnerOf(input.choice);
+  if (!owner) return undefined;
+  const name = keptNameFor(SECRET_APPROVER_NAMES, owner.flavor, owner.firstMate);
   if (input.platform === "win32") {
     const hello = loadWindowsHelloApi();
     const custody = loadWindowsCustodyApi();
@@ -203,8 +238,9 @@ export function nativeSecrets(
   },
   platforms: NativeSecretsPlatforms = NATIVE_SECRETS,
 ): HostSecrets | undefined {
-  if (input.choice.kind !== "flavor") return undefined;
-  const name = SECRETS_CUSTODY_NAMES[input.choice.flavor];
+  const owner = secretsOwnerOf(input.choice);
+  if (!owner) return undefined;
+  const name = keptNameFor(SECRETS_CUSTODY_NAMES, owner.flavor, owner.firstMate);
   if (input.platform === "darwin")
     return platforms.darwin(name, { keychainFile: input.keychainFile });
   if (input.platform === "linux")

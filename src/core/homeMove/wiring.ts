@@ -163,7 +163,12 @@ export function outgoingHomeMove(
   viewWindows?: Pick<ViewWindows, "ask">,
 ): OutgoingHomeMove {
   const userData = services.paths.userData;
-  const ownName = () => ownComputerName({ packaged: host.app.packaged, env: process.env });
+  const ownName = () =>
+    ownComputerName({
+      packaged: host.app.packaged,
+      env: process.env,
+      firstMate: host.app.firstMateName,
+    });
   const standIns = readStandIns(host.app.packaged, process.env);
   const { homeMoveOfferMs } = standIns;
   // Only macOS asks before an app dials the local network, and only its dns-sd says so.

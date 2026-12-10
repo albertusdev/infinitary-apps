@@ -62,6 +62,23 @@ describe("the password store a reset clears", () => {
     ]);
   });
 
+  it("names a named first mate's own items, never the flavor's", () => {
+    expect(passwordStoreNames("darwin", "release", "work")).toEqual([
+      "Infinitary Secrets (work)",
+      "Infinitary Standby Secrets (work)",
+      "Infinitary Secret Approvals (work)",
+    ]);
+    expect(passwordStoreNames("darwin", "dev", "work")).toEqual([
+      "Infinitary Secrets (development, work)",
+      "Infinitary Standby Secrets (development, work)",
+      "Infinitary Secret Approvals (development, work)",
+    ]);
+    expect(passwordStoreNames("linux", "release", "work")).toEqual([
+      "Infinitary Secrets (work)",
+      "Infinitary Standby Secrets (work)",
+    ]);
+  });
+
   it("is cleared once every slot answers removed or never there", async () => {
     const one = custody({ root: "removed", "authority-head": "absent", "post-quantum": "removed" });
     expect(await clearPasswordStore([one.fake])).toBe(true);
@@ -142,6 +159,35 @@ describe("Chromium's window key a reset clears", () => {
       ),
     ).toBe(true);
     expect(mac.removed).toEqual([]);
+  });
+
+  // Outside request #853: a named first mate's saved data opens with the same key.
+  it("leaves the shared key while a named first mate's folder is beside, of either flavor", async () => {
+    for (const parentName of ["infinitary-homes", "infinitary-dev-homes"]) {
+      const mac = keychain(0);
+      const dataDir = folders(parentName, `${parentName}/work`);
+      expect(
+        await clearSafeStorage(
+          { platform: "darwin", flavor: "release", dataDir, appName: "infinitary" },
+          mac,
+        ),
+      ).toBe(true);
+      expect(mac.removed).toEqual([]);
+    }
+    // An empty parent keeps no first mate: the key goes.
+    const mac = keychain(0);
+    expect(
+      await clearSafeStorage(
+        {
+          platform: "darwin",
+          flavor: "release",
+          dataDir: folders("infinitary-homes"),
+          appName: "infinitary",
+        },
+        mac,
+      ),
+    ).toBe(true);
+    expect(mac.removed).toEqual([["infinitary Safe Storage", "infinitary"]]);
   });
 
   it("asks a Linux store by the app's name, and counts a locked one as left", async () => {

@@ -23,7 +23,8 @@ export async function runResetCommand(input: {
   const platform = hostPlatform();
   const authentication = freshAuthenticationFor(choice, platform);
   const own = choice.kind === "flavor" ? choice : null;
-  const work = workContext();
+  // A named first mate's work lives in its own folder (docs/first-mates-on-one-computer.md).
+  const work = workContext(undefined, choice.kind === "home" ? choice.dir : undefined);
   const reset = resetWithoutFirstMate({
     authentication,
     dataDir,

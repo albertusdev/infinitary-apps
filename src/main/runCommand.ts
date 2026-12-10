@@ -91,7 +91,7 @@ export const RUN_WORDS = {
   /** Why a run on Windows stopped: a stop asked through its data folder, where no signal can ask one. */
   stopAsked: "Infinitary stopped when asked.",
   usage: [
-    "Usage: infinitary run [--settings <file>]",
+    "Usage: infinitary [--first-mate=<name>] [--connection-port=<port>] run [--settings <file>]",
     "Starts Infinitary here with no window, until it is stopped.",
     "With --settings, programs are found in the folders the file lists, and no login shell is asked:",
     '  { "path": ["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin", "/usr/sbin", "/sbin"] }',

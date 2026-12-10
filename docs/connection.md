@@ -39,7 +39,7 @@ With `allowRemoteAccess` it admits only the kinds the list allows ("Who gets in"
 - **It says where it listens.**
   `listening()` answers each address it listens at as `host:port`, and `onListening` hears that answer each time it changes - a new listening run at another address, the first link or pairing, the last one gone; a new run at the same addresses says nothing.
   Settings -> Devices reads it, through `WorkDevices`, to say a computer still looks for this Mac at its old address (`docs/devices.md`, "Finding the home again").
-- **One port and two paths:** pairing's port on each address, `CONNECTION_PORT` (47623) unless a development run stands in its own (`docs/devices.md`, "Where devices find this Mac").
+- **One port and two paths:** pairing's port on each address, `CONNECTION_PORT` (47623) unless the first mate saved another in `connection-port.json`, as a named first mate does (`docs/first-mates-on-one-computer.md`, "Its port"), or a development run stands in its own (`docs/devices.md`, "Where devices find this Mac").
   WebSocket upgrades go to `CONNECTION_PATH` (`/connection`); a request there that is not an upgrade is answered 426.
   A device uses its link once at `PAIR_PATH` (`/pair`, `docs/devices.md`, "Joining").
   Any other path is 404.

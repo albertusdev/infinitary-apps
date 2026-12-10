@@ -21,6 +21,7 @@ import {
 import { NETWORK_KINDS, type RemotePolicy, someRemoteAllowed } from "@shared/remoteAccess";
 import { remotePolicyLine } from "@shared/remoteAccessWords";
 import { phoneAppStores } from "@shared/sitePages";
+import { savedConnectionPort } from "./connectionPort";
 import { lockHolder, processAlive } from "./runCommand";
 import { commandWords } from "./workCommand";
 
@@ -39,7 +40,7 @@ import { commandWords } from "./workCommand";
 
 export const LINK_WORDS = {
   usage: [
-    "Usage: infinitary link [--phone] [--json]",
+    "Usage: infinitary [--first-mate=<name>] link [--phone] [--json]",
     `Prints a one-use link for another ${COMPUTER.one}, or with --phone a code for a phone, from Infinitary running here.`,
   ],
   /** How long the link works, from when it expires. */
@@ -257,22 +258,22 @@ export function linkOutput(
 }
 
 /**
- * This computer's own firewall that may keep its other computers out, read
- * as Settings -> Devices reads it on a Linux or Windows first mate's
- * computer; null on a Mac, whose firewall asks its person, or when none is
- * known to.
+ * This computer's own firewall that may keep its other computers out, at the
+ * first mate's own port, read as Settings -> Devices reads it on a Linux or
+ * Windows first mate's computer; null on a Mac, whose firewall asks its
+ * person, or when none is known to.
  */
-export function ownFirewall(): Promise<HomeFirewall | null> {
+export function ownFirewall(port: number = CONNECTION_PORT): Promise<HomeFirewall | null> {
   const platform = hostPlatform();
-  if (platform === "linux") return firewallKeepsOut({ port: CONNECTION_PORT });
-  if (platform === "win32") return windowsFirewallKeepsOut(CONNECTION_PORT, process.execPath);
+  if (platform === "linux") return firewallKeepsOut({ port });
+  if (platform === "win32") return windowsFirewallKeepsOut(port, process.execPath);
   return Promise.resolve(null);
 }
 
 export async function runLinkCommand(
   words: readonly string[],
   dataDir: string,
-  firewall: () => Promise<HomeFirewall | null> = ownFirewall,
+  firewall: (port: number) => Promise<HomeFirewall | null> = ownFirewall,
   remotePolicy?: () => Promise<RemotePolicy>,
 ): Promise<LinkOutput> {
   const asked = linkAsked(words);
@@ -284,6 +285,8 @@ export async function runLinkCommand(
       : await askForLink(dataDir, asked.for);
   // The JSON is for a program, which reads the link alone.
   const keepsOut =
-    answer.kind === "link" && !asked.json ? await firewall().catch(() => null) : null;
+    answer.kind === "link" && !asked.json
+      ? await firewall(savedConnectionPort(dataDir) ?? CONNECTION_PORT).catch(() => null)
+      : null;
   return linkOutput(asked, answer, Date.now(), keepsOut);
 }

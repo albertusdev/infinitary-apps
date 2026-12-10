@@ -16,7 +16,7 @@ import { commandWords } from "./workCommand";
 
 export const STATUS_WORDS = {
   usage: [
-    "Usage: infinitary status [--json]",
+    "Usage: infinitary [--first-mate=<name>] status [--json]",
     "Reads the command's status without starting Infinitary.",
   ],
   running: "A command is running Infinitary here.",

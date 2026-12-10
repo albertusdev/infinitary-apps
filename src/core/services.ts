@@ -658,7 +658,11 @@ export async function createServices(
     cardStore,
     board: () => taskProtocol.board(),
   });
-  const sourceComputer = await ownComputerName({ packaged: host.app.packaged, env: process.env });
+  const sourceComputer = await ownComputerName({
+    packaged: host.app.packaged,
+    env: process.env,
+    firstMate: host.app.firstMateName,
+  });
   const homeName = (): string => devices.names.own() ?? sourceComputer;
   const sourceLocation = {
     isPackaged: host.app.packaged,

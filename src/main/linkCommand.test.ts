@@ -17,6 +17,7 @@ import * as m from "../shared/i18n/messages.generated";
 import { PHONE_CODE_QUIET, phoneCodeModules } from "../shared/phoneCode";
 import { PHONE_DOOR_FOLDER } from "../shared/phoneLink";
 import { phoneAppStores } from "../shared/sitePages";
+import { saveConnectionPort } from "./connectionPort";
 import {
   askForLink,
   LINK_WORDS,
@@ -144,6 +145,20 @@ describe("asking the app running here", () => {
       out: "",
       error: `${m.settingsPolicyHeading()} · ${m.settingsPolicyRemote()}: ${m.settingsPolicyListAllowedOnly({ items: m.settingsPolicyRemoteKindUsers() })}\n`,
     });
+  });
+
+  // Outside request #853: a named first mate's link command checks the firewall at its own port.
+  it("asks about the firewall at the first mate's own saved port", async () => {
+    const { data } = await answering();
+    const asked: number[] = [];
+    const firewall = async (port: number) => {
+      asked.push(port);
+      return null;
+    };
+    await runLinkCommand([], data, firewall);
+    saveConnectionPort(data, 47_700);
+    await runLinkCommand([], data, firewall);
+    expect(asked).toEqual([CONNECTION_PORT, 47_700]);
   });
 
   it("says why when pairing makes no link", async () => {

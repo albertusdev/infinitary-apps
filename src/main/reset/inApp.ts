@@ -157,14 +157,24 @@ export type ResetAsk =
   | { kind: "of-home"; home: string };
 
 /**
- * What a run on the person's own folder of a flavor clears outside it before
- * it quits, by kind; an isolated or chosen folder reaches nothing outside it.
+ * What a run clears outside its folder before it quits, by kind: the person's
+ * own folder of a flavor clears its password store, start entries, phone keys
+ * and command link; a named first mate clears only its own password-store
+ * items, so its next start does not meet leftover root or authority items as
+ * tampered; an isolated or chosen folder reaches nothing outside it.
  */
 export function outsideNow(
   input: ResetPlace,
 ): Partial<Record<ResetOutsideKind, () => Promise<boolean>>> {
   const { choice } = input;
   const platform = hostPlatform();
+  if (choice.kind === "home")
+    return {
+      "password-store": () =>
+        clearPasswordStore(
+          passwordStoreCustodies({ platform, flavor: choice.flavor, firstMate: choice.name }),
+        ),
+    };
   const own = choice.kind === "flavor" ? choice : null;
   return own
     ? {

@@ -49,6 +49,12 @@ A window beside a command's run opens no record of its own and keeps no copy.
 One app writes the folder: the installed app and `pnpm dev` share Chromium's single-instance lock inside it, so the second to start ends, and `pnpm dev` says in its terminal that the folder is already open; beside the installed app's command run, `pnpm dev`'s window joins it as a view.
 A run from source reports the package.json version, which names no release, so it records no launch in the release tracking (`docs/release-notes.md`) and its devices compare other computers by contract alone (`HostAppInfo.sourceOnOwnData`).
 
+## A named first mate's folder
+
+A named first mate (`docs/first-mates-on-one-computer.md`) keeps the same formats in a folder of its own, `<appData>/infinitary-homes/<name>`, and the same guard, copy before a run from source and refusals apply to it.
+Its one file of its own, `connection-port.json` (`{"port": n}`), is also read in the person's own folder once a start asked it for a port; a file that is not a port in range reads as none (`savedConnectionPort`, `src/main/connectionPort.ts`).
+Nothing moves data between first mates, and the person's own folder is never renamed into a named one.
+
 ## Non-database formats
 
 The closed marker schema is `{ "schemaVersion": 1, "revision": 1 }`.

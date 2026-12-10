@@ -112,6 +112,7 @@ Markdown in `docs/`, `primitives/` and the design skill is one sentence per line
 - `hooks.md`: the person's own Claude Code hooks, run at the action gate before and after each crewmate call on every model, the Hooks row, kept copies and the wire.
 - `action-gate.md`: the one gate every crewmate tool call passes on every model, its order, the reviewer and its evals, the captain's yes for one call, and its timeline lines.
 - `run.md`: Infinitary started by a command with no window.
+- `first-mates-on-one-computer.md`: several named first mates on one computer, each in its own folder on its own port, and running a personal and a work one side by side.
 - `phone-push.md`: card pushes to a phone, and what Infinitary's relay receives.
 - `ios.md`: the native iPhone and iPad reader, its checks and TestFlight.
 - `android.md`: the Android app's phases from MVP to iPhone parity, its architecture, and the parity ledger.

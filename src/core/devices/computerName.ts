@@ -34,16 +34,33 @@ export async function computerName(platform: string = hostPlatform()): Promise<s
  * This Mac's own name for what it tells others: `computerName`, or for a
  * development run the one `INFINITARY_DEVICE_NAME` stands in (under either of
  * its names, `@shared/envSettings`), so two copies on one Mac read as two
- * Macs. An installed app never reads the variable.
+ * Macs. An installed app never reads the variable. A named first mate
+ * (docs/first-mates-on-one-computer.md) adds its name, as
+ * `<computer name> (<name>)`, so a computer that controls several first mates
+ * on this one tells them apart; key pinning, not the name, keeps each safe.
  */
 export async function ownComputerName(options: {
   packaged: boolean;
   env: NodeJS.ProcessEnv;
+  firstMate?: string | undefined;
 }): Promise<string> {
   const standIn = options.packaged
     ? null
     : asDeviceName(settingFrom(options.env, "DEVICE_NAME") ?? "");
-  return standIn ?? (await computerName());
+  return withFirstMate(standIn ?? (await computerName()), options.firstMate);
+}
+
+/**
+ * A computer's name with a named first mate's after it, the computer's cut
+ * so both fit in the longest name a device keeps (`deviceNameSchema`).
+ */
+export function withFirstMate(computer: string, firstMate: string | undefined): string {
+  if (!firstMate) return computer;
+  const suffix = ` (${firstMate})`;
+  const longest = deviceNameSchema.maxLength ?? computer.length + suffix.length;
+  return (
+    asDeviceName(`${cutText(computer, longest - suffix.length).trimEnd()}${suffix}`) ?? computer
+  );
 }
 
 export function asDeviceName(text: string): string | null {

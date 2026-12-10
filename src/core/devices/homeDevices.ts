@@ -339,7 +339,11 @@ export async function startHomeDevices(options: {
       },
     );
   const computer = (await physicalComputerId()) ?? (hostname() || null);
-  const firewall = ownFirewallLook();
+  // The first mate's own port (src/main/connectionPort.ts): a named first
+  // mate's beside the person's own on one computer, unless a development
+  // run keeps the connection to loopback at a port of its own.
+  const connectionPort = standIns.loopbackPort ?? host.app.connectionPort;
+  const firewall = ownFirewallLook(connectionPort);
   const devices = new DevicePairing({
     dir: paths.devicesDir,
     remoteAccessDisabled,
@@ -356,6 +360,9 @@ export async function startHomeDevices(options: {
       : standInAddresses
         ? { interfaces }
         : {}),
+    ...(standIns.loopbackPort === undefined && connectionPort !== undefined
+      ? { port: connectionPort }
+      : {}),
     // Dev/e2e may stand in another Mac for every device that joins, so two
     // apps on one Mac read as two Macs; an installed app never does.
     ...(standIns.joinsFromAnotherMac ? { joinsFromAnotherMac: true } : {}),
@@ -530,7 +537,11 @@ export async function startHomeDevices(options: {
         : [null, null, null];
     signal.throwIfAborted();
     if (!request.command) return devices.invite(request);
-    const homeName = await ownComputerName({ packaged, env: process.env });
+    const homeName = await ownComputerName({
+      packaged,
+      env: process.env,
+      firstMate: host.app.firstMateName,
+    });
     signal.throwIfAborted();
     const invite = devices.invite(
       request,
@@ -666,7 +677,7 @@ export async function startHomeDevices(options: {
   const homeAnnouncement = new HomeAnnouncement({
     run: announcer ? runDnsSdHeld(announcer) : windowsAnnounces ? runWindowsAnnouncement() : null,
     args: dnsSd ? dnsSdAnnounceArgs : windowsAnnounces ? windowsAnnounceArgs : avahiAnnounceArgs,
-    name: () => ownComputerName({ packaged, env: process.env }),
+    name: () => ownComputerName({ packaged, env: process.env, firstMate: host.app.firstMateName }),
     port: devices.port,
   });
   const announceFor = () =>

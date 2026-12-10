@@ -37,6 +37,23 @@ export async function finishResetAtStart(input: {
   const { choice, dataDir } = input;
   // The count of starts that did not get through sits beside any folder,
   // and a fresh start begins with none (./startAttempts.ts).
+  // A named first mate keeps no start entries or shared app files, and only
+  // its own password-store items may still be queued from a locked store.
+  if (choice.kind === "home")
+    return finishReset(dataDir, {
+      ...RESET_FINISH_SEAMS,
+      olderCopies: () => [startAttemptsPath(dataDir)],
+      clearOutside: (kind) =>
+        kind === "password-store"
+          ? clearPasswordStore(
+              passwordStoreCustodies({
+                platform: hostPlatform(),
+                flavor: choice.flavor,
+                firstMate: choice.name,
+              }),
+            )
+          : Promise.resolve(true),
+    });
   if (choice.kind !== "flavor")
     return finishReset(dataDir, {
       ...RESET_FINISH_SEAMS,

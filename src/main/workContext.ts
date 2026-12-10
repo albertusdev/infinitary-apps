@@ -91,9 +91,13 @@ export function ownRunFlavor(isolatedUserData?: string): BuildFlavor {
  * The work context. `isolatedUserData` is the app's own userData folder
  * when a test isolated it: then the work folder sits inside it unless the
  * test named one, and nothing is set up in the background unless the test
- * stands in its own service manager.
+ * stands in its own service manager. `firstMateDir` is a named first mate's
+ * folder (docs/first-mates-on-one-computer.md), in every build: its work
+ * folder is `<folder>/work`, and nothing is set up in the background, since
+ * every background label is the flavor's and would take the person's own
+ * first mate's place.
  */
-export function workContext(isolatedUserData?: string): WorkContext {
+export function workContext(isolatedUserData?: string, firstMateDir?: string): WorkContext {
   const env = process.env;
   const named = !app.isPackaged && Boolean(settingFrom(env, "HELPER_DATA_DIR")?.trim());
   const flavor = ownRunFlavor(isolatedUserData);
@@ -129,6 +133,14 @@ export function workContext(isolatedUserData?: string): WorkContext {
     resourcesDir: process.resourcesPath,
     env,
   };
+  if (firstMateDir)
+    return {
+      place: { ...place, dataDir: join(firstMateDir, "work") },
+      launcher: appLauncher({ ...starts, program: true }),
+      personLauncher: appLauncher(starts),
+      serviceManager: null,
+      backgroundEnv: {},
+    };
   return {
     place:
       isolatedUserData && !named ? { ...place, dataDir: join(isolatedUserData, "work") } : place,

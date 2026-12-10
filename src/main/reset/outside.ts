@@ -3,6 +3,7 @@ import {
   chmodSync,
   existsSync,
   lstatSync,
+  readdirSync,
   readFileSync,
   readlinkSync,
   realpathSync,
@@ -21,7 +22,11 @@ import { removeAll } from "@core/removeWhole";
 import type { CustodySlot, SecretCustody } from "@core/secrets/custody";
 import { appIdOf, runLabelOf, workLabels } from "@shared/codeNames";
 import { PHONE_KEY_COMMENT } from "@shared/phoneLink";
-import { type BuildFlavor, userDataFoldersNewestFirst } from "@shared/userDataFolders";
+import {
+  type BuildFlavor,
+  FIRST_MATES_FOLDERS,
+  userDataFoldersNewestFirst,
+} from "@shared/userDataFolders";
 import {
   createDarwinSecretCustody,
   type DarwinCustodyApi,
@@ -34,6 +39,7 @@ import {
   loadLibsecretApi,
 } from "../host/linuxSecretCustody";
 import {
+  keptNameFor,
   SECRET_APPROVER_NAMES,
   SECRET_STANDBY_NAMES,
   SECRETS_CUSTODY_NAMES,
@@ -59,16 +65,21 @@ const MAC_FOLDERS = {
 } as const;
 
 /**
- * The names a flavor's items carry in the system's password store: its
- * Secrets, its standby lock and, on a Mac, its approval key. Each is the
- * same name the app writes them under, so a reset never reaches another
- * flavor's items or anything else in the store.
+ * The names a flavor's (or a named first mate's) items carry in the system's
+ * password store: its Secrets, its standby lock and, on a Mac, its approval
+ * key. Each is the same name the app writes them under (`keptNameFor`), so a
+ * reset never reaches another flavor's or another first mate's items, or
+ * anything else in the store.
  */
-export function passwordStoreNames(platform: NodeJS.Platform, flavor: BuildFlavor): string[] {
+export function passwordStoreNames(
+  platform: NodeJS.Platform,
+  flavor: BuildFlavor,
+  firstMate?: string,
+): string[] {
   return [
-    SECRETS_CUSTODY_NAMES[flavor],
-    SECRET_STANDBY_NAMES[flavor],
-    ...(platform === "darwin" ? [SECRET_APPROVER_NAMES[flavor]] : []),
+    keptNameFor(SECRETS_CUSTODY_NAMES, flavor, firstMate),
+    keptNameFor(SECRET_STANDBY_NAMES, flavor, firstMate),
+    ...(platform === "darwin" ? [keptNameFor(SECRET_APPROVER_NAMES, flavor, firstMate)] : []),
   ];
 }
 
@@ -80,9 +91,10 @@ export function passwordStoreNames(platform: NodeJS.Platform, flavor: BuildFlavo
 export function passwordStoreCustodies(input: {
   platform: NodeJS.Platform;
   flavor: BuildFlavor;
+  firstMate?: string;
   keychainPath?: string;
 }): SecretCustody[] | undefined {
-  const names = passwordStoreNames(input.platform, input.flavor);
+  const names = passwordStoreNames(input.platform, input.flavor, input.firstMate);
   if (input.platform === "darwin") {
     const api = loadDarwinCustodyApi(input.keychainPath ?? accountKeychainPath());
     return api && names.map((service) => createDarwinSecretCustody(api, { service }));
@@ -228,6 +240,15 @@ export function clearCommandLink(input: {
   return cleared;
 }
 
+/** Whether a named first mates' parent folder holds at least one first mate's folder. */
+function namedFirstMatesIn(folder: string): boolean {
+  try {
+    return readdirSync(folder, { withFileTypes: true }).some((entry) => entry.isDirectory());
+  } catch {
+    return false;
+  }
+}
+
 /** macOS's errSecItemNotFound: the item was never there. */
 const ERR_SEC_ITEM_NOT_FOUND = -25300;
 
@@ -238,10 +259,11 @@ const ERR_SEC_ITEM_NOT_FOUND = -25300;
  * schema with the application <name>, where <name> is the app's name
  * (`app.getName()`). Windows keeps that key inside the data folder.
  *
- * Every flavor of the app runs under the same name, so they share the key: it
- * is left while another flavor's folder sits beside this one, whose saved
- * data would no longer open. True once the key is gone or left on purpose;
- * a locked or unreachable store answers false.
+ * Every flavor of the app runs under the same name, so they share the key, and
+ * so does every named first mate (docs/first-mates-on-one-computer.md): it
+ * is left while another flavor's folder, or any named first mate's, sits
+ * beside this one, whose saved data would no longer open. True once the key
+ * is gone or left on purpose; a locked or unreachable store answers false.
  */
 export async function clearSafeStorage(
   input: { platform: NodeJS.Platform; flavor: BuildFlavor; dataDir: string; appName: string },
@@ -253,6 +275,8 @@ export async function clearSafeStorage(
   const other: BuildFlavor = input.flavor === "release" ? "dev" : "release";
   const parent = dirname(input.dataDir);
   if (userDataFoldersNewestFirst(other).some((name) => existsSync(join(parent, name)))) return true;
+  if (Object.values(FIRST_MATES_FOLDERS).some((name) => namedFirstMatesIn(join(parent, name))))
+    return true;
   const item = `${input.appName} Safe Storage`; // i18n-exempt: Chromium's own item name
   if (input.platform === "darwin") {
     const api = apis.darwin?.();
